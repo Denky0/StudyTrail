@@ -11,6 +11,11 @@ function fmtDate(iso) {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
+function fmtMonthLabel(key) {
+  const [y, m] = key.split('-');
+  const names = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  return `${names[parseInt(m, 10) - 1]}/${y.slice(2)}`;
+}
 
 // Formata horas decimais para horas e minutos
 function formatHours(hours) {
@@ -86,7 +91,21 @@ function computeStats(sessions) {
 
   const avgPerDay = daysStudied > 0 ? totalHours / daysStudied : 0;
 
-  return { totalHours, daysStudied, streak, weekTotal, topSubject, topVal, avgPerDay, byDate };
+  // monthly totals (last 6 months, chronological)
+  const byMonth = {};
+  sessions.forEach(s => {
+    const key = s.date.slice(0, 7); // YYYY-MM
+    byMonth[key] = (byMonth[key] || 0) + s.hours;
+  });
+  const now = new Date();
+  const monthKeys = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const monthly = monthKeys.map(k => ({ key: k, label: fmtMonthLabel(k), hours: byMonth[k] || 0 }));
+
+  return { totalHours, daysStudied, streak, weekTotal, topSubject, topVal, avgPerDay, byDate, monthly };
 }
 
 function levelForHours(h) {
@@ -116,12 +135,13 @@ function renderHeatmap(byDate) {
   for (let i = 0; i < firstDow; i++) {
     cells.unshift({ iso: null, hours: 0 });
   }
-  cells.forEach(c => {
+  cells.forEach((c, idx) => {
     const div = document.createElement('div');
     div.className = 'cell';
     if (c.iso) {
       div.dataset.level = levelForHours(c.hours);
       div.title = `${fmtDate(c.iso)} — ${formatHours(c.hours)}`;
+      div.style.animationDelay = `${idx * 2}ms`;
     } else {
       div.style.visibility = 'hidden';
     }
@@ -151,8 +171,28 @@ function renderStats(stats) {
   `;
 }
 
+let heroAnimFrame = null;
+function animateHeroNumber(target) {
+  const el = document.getElementById('heroTotal');
+  const suffixSpan = '<span>horas registradas</span>';
+  const duration = 700;
+  const start = performance.now();
+  if (heroAnimFrame) cancelAnimationFrame(heroAnimFrame);
+
+  function step(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const current = target * eased;
+    el.innerHTML = `${formatHours(current)}${suffixSpan}`;
+    if (t < 1) {
+      heroAnimFrame = requestAnimationFrame(step);
+    }
+  }
+  heroAnimFrame = requestAnimationFrame(step);
+}
+
 function renderHero(stats) {
-  document.getElementById('heroTotal').innerHTML = `${formatHours(stats.totalHours)}<span>horas registradas</span>`;
+  animateHeroNumber(stats.totalHours);
   const sub = document.getElementById('heroSub');
 
   if (stats.totalHours === 0) {
@@ -163,6 +203,69 @@ function renderHero(stats) {
       sequência de <span class="hero-highlight">${stats.streak}</span> dia(s)
     `;
   }
+}
+
+let monthlyChart = null;
+function renderMonthlyChart(monthly) {
+  const canvas = document.getElementById('monthlyChart');
+  if (!canvas || typeof Chart === 'undefined') return;
+
+  const ctx = canvas.getContext('2d');
+  const data = monthly.map(m => Math.round(m.hours * 10) / 10);
+  const labels = monthly.map(m => m.label);
+
+  if (monthlyChart) {
+    monthlyChart.data.labels = labels;
+    monthlyChart.data.datasets[0].data = data;
+    monthlyChart.update();
+    return;
+  }
+
+  monthlyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: 'rgba(245, 185, 66, 0.55)',
+        borderColor: '#F5B942',
+        borderWidth: 1.5,
+        borderRadius: 6,
+        maxBarThickness: 34,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 600, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1D2836',
+          borderColor: '#2A3547',
+          borderWidth: 1,
+          titleColor: '#EAEDF1',
+          bodyColor: '#4FD8C0',
+          padding: 10,
+          displayColors: false,
+          callbacks: {
+            label: (item) => `${item.formattedValue}h`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: '#8A93A3', font: { family: 'Inter', size: 11 } }
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: '#2A3547' },
+          ticks: { color: '#8A93A3', font: { family: 'Inter', size: 11 }, precision: 0 }
+        }
+      }
+    }
+  });
 }
 
 function renderList(sessions) {
@@ -202,6 +305,7 @@ async function renderAll() {
   renderHero(stats);
   renderStats(stats);
   renderHeatmap(stats.byDate);
+  renderMonthlyChart(stats.monthly);
   renderList(sessions);
 }
 
@@ -253,6 +357,48 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
   dateEl.value = todayStr();
 
   await renderAll();
+});
+
+// --- Backup: exportar / importar JSON ---
+document.getElementById('exportBtn').addEventListener('click', async () => {
+  const sessions = await loadSessions();
+  const blob = new Blob([JSON.stringify(sessions, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = todayStr();
+  a.href = url;
+  a.download = `diario-estudos-backup-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('importInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const imported = JSON.parse(text);
+    if (!Array.isArray(imported)) throw new Error('Formato inválido');
+
+    const current = await loadSessions();
+    const existingIds = new Set(current.map(s => s.id));
+    const merged = [...current];
+    imported.forEach(s => {
+      if (s && s.id && !existingIds.has(s.id)) {
+        merged.push(s);
+        existingIds.add(s.id);
+      }
+    });
+    await saveSessions(merged);
+    await renderAll();
+    alert(`Backup importado: ${imported.length} sessão(ões) processada(s).`);
+  } catch (err) {
+    alert('Não foi possível importar o arquivo. Verifique se é um backup válido gerado por este app.');
+  } finally {
+    e.target.value = '';
+  }
 });
 
 renderAll();

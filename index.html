@@ -6,15 +6,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Diário de Estudos</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="shortcut icon" href="assets/favicon-icon.png" type="image/x-icon">
 </head>
 
 <body>
   <div class="app">
 
     <div class="hero">
-      <div class="hero-eyebrow">Diário de estudos</div>
-      <div class="hero-number" id="heroTotal">0<span>horas registradas</span></div>
-      <div class="hero-sub" id="heroSub">Comece registrando sua primeira sessão de estudo.</div>
+      <div class="hero-main">
+        <div class="hero-number" id="heroTotal">0<span>horas registradas</span></div>
+        <div class="hero-sub" id="heroSub">Comece registrando sua primeira sessão de estudo.</div>
+      </div>
+      <div class="hero-actions">
+        <button class="icon-btn" id="exportBtn" title="Baixar backup em JSON">⬇ Backup</button>
+        <label class="icon-btn" for="importInput" title="Restaurar de um backup">⬆ Restaurar</label>
+        <input type="file" id="importInput" accept="application/json" style="display:none;">
+      </div>
     </div>
 
     <div class="card form-card">
@@ -58,7 +65,12 @@
       </div>
     </div>
 
-    <br>
+    <div class="section-title">Resumo mensal</div>
+    <div class="card chart-card">
+      <div class="chart-wrap">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </div>
 
     <div class="card">
       <div class="list-title-row">
