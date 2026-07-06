@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diário de Estudos</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+  <div class="app">
+
+    <div class="hero">
+      <div class="hero-eyebrow">Diário de estudos</div>
+      <div class="hero-number" id="heroTotal">0<span>horas registradas</span></div>
+      <div class="hero-sub" id="heroSub">Comece registrando sua primeira sessão de estudo.</div>
+    </div>
+
+    <div class="card form-card">
+      <div class="form-title">Registrar sessão</div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="fDate">Data</label>
+          <input type="date" id="fDate">
+        </div>
+        <!-- Campo para informar apenas as horas -->
+        <div class="field">
+          <label for="fHours">Horas</label>
+          <input type="number" id="fHours" min="0" max="24" value="0">
+        </div>
+        <!-- Campo para informar os minutos -->
+        <div class="field">
+          <label for="fMinutes">Minutos</label>
+          <input type="number" id="fMinutes" min="0" max="59" value="0">
+        </div>
+        <div class="field full">
+          <label for="fSubject">Matéria / assunto (opcional)</label>
+          <input type="text" id="fSubject" placeholder="ex: JavaScript, Redes, Estatística...">
+        </div>
+      </div>
+      <button class="btn" id="saveBtn">Salvar sessão</button>
+    </div>
+
+    <div class="stats" id="statsRow"></div>
+
+    <div class="section-title">Mapa de frequência</div>
+    <div class="card heatmap-wrap">
+      <div class="heatmap" id="heatmap"></div>
+      <div class="heatmap-legend">
+        <span>menos</span>
+        <span class="cell" data-level="0"></span>
+        <span class="cell" data-level="1"></span>
+        <span class="cell" data-level="2"></span>
+        <span class="cell" data-level="3"></span>
+        <span class="cell" data-level="4"></span>
+        <span>mais</span>
+      </div>
+    </div>
+
+    <br>
+
+    <div class="card">
+      <div class="list-title-row">
+        <div class="section-title" style="margin:0;">Sessões registradas</div>
+      </div>
+      <div id="sessionsList"></div>
+    </div>
+
+  </div>
+
+  <script src="js/chart.umd.min.js"></script>
+  <script src="js/script.js"></script>
+</body>
+
+</html>
